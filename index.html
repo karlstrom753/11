@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>Color Dash</title>
+<style>
+  body { margin:0; overflow:hidden; font-family: Arial, sans-serif; background:#222;}
+  canvas { display:block; margin:0 auto; background:#222;}
+  #hud {
+    position:absolute; top:10px; left:10px; color:white; font-size:18px;
+    background: rgba(0,0,0,0.5); padding:8px 12px; border-radius:8px;
+  }
+</style>
+</head>
+<body>
+<div id="hud">Poäng: <span id="score">0</span> | Highscore: <span id="highscore">0</span></div>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let score = 0;
+let highscore = Number(localStorage.getItem('colorDashHighscore')||0);
+document.getElementById('highscore').textContent = highscore;
+
+const player = { x: 180, y: 500, size: 40, color:'red', vy:0 };
+const gravity = 0.8;
+const jumpPower = -15;
+
+let platforms = [];
+const colors = ['red','blue','green','yellow','purple','orange'];
+
+function createPlatform(y){
+  const color = colors[Math.floor(Math.random()*colors.length)];
+  const x = Math.random()*(canvas.width-100);
+  const width = 100;
+  platforms.push({x, y, width, color});
+}
+
+for(let i=0;i<10;i++) createPlatform(600 - i*60);
+
+function resetGame(){
+  score=0;
+  player.y=500;
+  player.vy=0;
+  platforms=[];
+  for(let i=0;i<10;i++) createPlatform(600 - i*60);
+}
+
+document.addEventListener('keydown', e=>{
+  if(e.code==='Space') player.vy = jumpPower;
+});
+canvas.addEventListener('click', ()=>{ player.vy = jumpPower; });
+
+function update(){
+  player.vy += gravity;
+  player.y += player.vy;
+
+  // scroll
+  if(player.y < 300){
+    const diff = 300 - player.y;
+    player.y = 300;
+    platforms.forEach(p => p.y += diff);
+  }
+
+  // collision
+  platforms.forEach(p=>{
+    if(player.y + player.size > p.y && player.y + player.size < p.y + 10 &&
+       player.x + player.size > p.x && player.x < p.x + p.width){
+      if(player.color === p.color){
+        player.vy = jumpPower;
+        score++;
+        document.getElementById('score').textContent = score;
+        if(score>highscore){
+          highscore=score;
+          localStorage.setItem('colorDashHighscore', highscore);
+          document.getElementById('highscore').textContent = highscore;
+        }
+      } else {
+        resetGame();
+      }
+    }
+  });
+
+  // remove offscreen platforms & add new
+  platforms = platforms.filter(p=>p.y<canvas.height);
+  if(platforms.length<10){
+    createPlatform(-60);
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // draw platforms
+  platforms.forEach(p=>{
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.width, 10);
+  });
+
+  // draw player
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+}
+
+function gameLoop(){
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
